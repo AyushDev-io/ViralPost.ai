@@ -1,10 +1,10 @@
 /**
- * LinkedIn Unicode text formatting utility.
+ * LinkedIn Unicode text formatting utility and High-Accuracy Virality Algorithm Engine.
  * Converts standard ASCII text into Unicode Bold, Italic, Monospace, and bullet styles
- * that render natively on LinkedIn without needing markdown support.
+ * that render natively on LinkedIn feeds.
  */
 
-// Mapping offsets for mathematical alphanumeric symbols
+// Mathematical Alphanumeric Symbols Mapping
 const boldMap = {
   a: '𝗮', b: '𝗯', c: '𝗰', d: '𝗱', e: '𝗲', f: '𝗳', g: '𝗴', h: '𝗵', i: '𝗶', j: '𝗷',
   k: '𝗸', l: '𝗹', m: '𝗺', n: '𝗻', o: '𝗼', p: '𝗽', q: '𝗾', r: '𝗿', s: '𝘀', t: '𝘁',
@@ -34,7 +34,6 @@ const monospaceMap = {
   '0': '𝟶', '1': '𝟷', '2': '𝟸', '3': '𝟹', '4': '𝟺', '5': '𝟻', '6': '𝟼', '7': '𝟽', '8': '𝟾', '9': '𝟿'
 };
 
-// Reverse map to restore standard characters
 const reverseMap = {};
 [boldMap, italicMap, monospaceMap].forEach(map => {
   Object.entries(map).forEach(([key, val]) => {
@@ -42,64 +41,51 @@ const reverseMap = {};
   });
 });
 
-/**
- * Apply bold formatting to string
- */
 export function toUnicodeBold(text) {
   if (!text) return '';
   return text.split('').map(char => boldMap[char] || char).join('');
 }
 
-/**
- * Apply italic formatting to string
- */
 export function toUnicodeItalic(text) {
   if (!text) return '';
   return text.split('').map(char => italicMap[char] || char).join('');
 }
 
-/**
- * Apply monospace formatting to string
- */
 export function toUnicodeMonospace(text) {
   if (!text) return '';
   return text.split('').map(char => monospaceMap[char] || char).join('');
 }
 
-/**
- * Remove unicode formatting and return plain text
- */
 export function removeUnicodeFormatting(text) {
   if (!text) return '';
   return text.split('').map(char => reverseMap[char] || char).join('');
 }
 
-/**
- * Clean up markdown markers (**bold**, *italic*, # headings) into native LinkedIn format
- */
 export function convertMarkdownToLinkedIn(text) {
   if (!text) return '';
   let result = text;
-  
-  // Replace bold **text** or __text__ with Unicode bold
   result = result.replace(/\*\*(.*?)\*\*/g, (_, p1) => toUnicodeBold(p1));
   result = result.replace(/__(.*?)__/g, (_, p1) => toUnicodeBold(p1));
-  
-  // Replace italic *text* with Unicode italic
   result = result.replace(/(?:^|\s)\*([^\*]+)\*(?:\s|$)/g, (match, p1) => match.replace(`*${p1}*`, toUnicodeItalic(p1)));
-  
-  // Replace headings (# Heading) with Bold
   result = result.replace(/^#{1,6}\s+(.+)$/gm, (_, p1) => toUnicodeBold(p1));
-
-  // Replace backtick code `code` with monospace
   result = result.replace(/`([^`]+)`/g, (_, p1) => toUnicodeMonospace(p1));
-
   return result;
 }
 
 /**
- * Virality and Engagement Scoring Engine
- * Analyzes hook strength, whitespace density, readability, and LinkedIn algorithm signals
+ * Count syllables in a word (helper for Flesch Reading Ease)
+ */
+function countSyllables(word) {
+  const cleanWord = word.toLowerCase().replace(/[^a-z]/g, '');
+  if (cleanWord.length <= 3) return 1;
+  const syllableMatches = cleanWord.replace(/(?:[^laeiouy]|ed|es|e)$/, '')
+                                   .replace(/^y/, '')
+                                   .match(/[aeiouy]{1,2}/g);
+  return syllableMatches ? syllableMatches.length : 1;
+}
+
+/**
+ * High-Accuracy Virality & Algorithm Analyzer (Tuned to LinkedIn 2025/2026 Feed Mechanics)
  */
 export function analyzePostVirality(text) {
   if (!text || text.trim().length === 0) {
@@ -113,9 +99,11 @@ export function analyzePostVirality(text) {
       whitespaceScore: 0,
       ctaScore: 0,
       readabilityScore: 0,
-      seeMoreCutoffIndex: 0,
-      firstLines: '',
-      tips: ['Start typing or generate a post to see your virality breakdown.']
+      hashtagCount: 0,
+      mobileFoldWarning: false,
+      desktopCutoffIndex: 0,
+      mobileCutoffIndex: 0,
+      tips: ['Start typing or generate a post to see your algorithmic virality breakdown.']
     };
   }
 
@@ -127,52 +115,86 @@ export function analyzePostVirality(text) {
   const nonBlankLines = lines.filter(l => l.trim().length > 0);
   const readingTimeSeconds = Math.max(5, Math.round((wordCount / 200) * 60));
 
-  // 1. Hook Analysis (First 2-3 lines or first 210 characters before LinkedIn "see more" cutoff)
-  const first3Lines = lines.slice(0, 3).join('\n');
-  const hookText = (first3Lines.length > 210 ? first3Lines.slice(0, 210) : first3Lines).toLowerCase();
-  
-  let hookScore = 50; // baseline
-  const hookTriggers = [
-    /\d+/, // Numbers (e.g. 5, $100k, 3 years)
-    /\b(how|why|i spent|stop|never|secret|mistake|lesson|framework|truth|rule|guide|built|learned)\b/i,
-    /\?/, // Question
-    /[:—–-]$/, // Intrigue cliffhanger ending
-    /\b(here's|here is|steal this|breakdown)\b/i
-  ];
-  
-  hookTriggers.forEach(pattern => {
-    if (pattern.test(hookText)) hookScore += 10;
-  });
-  if (lines[0] && lines[0].length > 10 && lines[0].length < 90) hookScore += 10; // Punchy short first line
-  hookScore = Math.min(100, Math.max(20, hookScore));
+  // Extract Hashtags
+  const hashtags = (text.match(/#[\w\u0590-\u05ff]+/g) || []);
+  const hashtagCount = hashtags.length;
 
-  // 2. Whitespace & Dwell-Time Spacing Analysis
+  // 1. Hook Analysis (First 1-2 lines; Mobile fold ~140 chars, Desktop fold ~210 chars)
+  const firstLine = lines[0] ? lines[0].trim() : '';
+  const first3Lines = lines.slice(0, 3).join('\n');
+  const hookSnippet = (first3Lines.length > 210 ? first3Lines.slice(0, 210) : first3Lines).toLowerCase();
+  
+  let hookScore = 45; // baseline
+
+  // Strong hook patterns
+  if (/\d+/.test(hookSnippet)) hookScore += 12; // Numerical data/proof
+  if (/\b(how|why|i failed|i spent|stop|never|secret|mistake|lesson|framework|truth|rule|guide|built|learned|stole|unpopular)\b/i.test(hookSnippet)) hookScore += 15;
+  if (/\?/.test(hookSnippet)) hookScore += 10; // Curiosity question
+  if (/[:—–-]$/.test(firstLine)) hookScore += 12; // Cliffhanger punctuation
+  if (/\b(here's|here is|breakdown|framework|cheatsheet|playbook)\b/i.test(hookSnippet)) hookScore += 10;
+
+  // Length penalty/reward for opening line
+  if (firstLine.length > 10 && firstLine.length <= 85) {
+    hookScore += 12; // Optimal punchy one-liner
+  } else if (firstLine.length > 140) {
+    hookScore -= 15; // Too long, gets truncated prematurely on mobile
+  }
+
+  hookScore = Math.min(100, Math.max(15, hookScore));
+
+  // 2. Whitespace & Mobile Dwell-Time Rhythm
   let whitespaceScore = 50;
   const blankLines = lines.length - nonBlankLines.length;
   const avgWordsPerLine = wordCount / Math.max(1, nonBlankLines.length);
 
-  if (avgWordsPerLine <= 14 && avgWordsPerLine >= 4) whitespaceScore += 25; // Good short punchy paragraphs
-  else if (avgWordsPerLine > 25) whitespaceScore -= 20; // Wall of text penalty
+  if (avgWordsPerLine >= 5 && avgWordsPerLine <= 15) whitespaceScore += 25; // 1-2 sentence paragraphs
+  else if (avgWordsPerLine > 24) whitespaceScore -= 25; // Dense block penalty
 
-  if (blankLines >= 2) whitespaceScore += 25; // Good separation
+  if (blankLines >= Math.max(2, Math.floor(nonBlankLines.length / 3))) {
+    whitespaceScore += 25; // Good visual breathing room
+  } else {
+    whitespaceScore -= 10;
+  }
   whitespaceScore = Math.min(100, Math.max(20, whitespaceScore));
 
-  // 3. CTA & Interaction Driver Analysis
+  // 3. CTA & Comment Interaction Driver
   let ctaScore = 40;
-  const lastPart = lines.slice(-4).join(' ').toLowerCase();
-  if (/\?/.test(lastPart)) ctaScore += 25; // Asking a question
-  if (/\b(thoughts|agree|drop a comment|comment below|share|repost|what do you think|save this)\b/i.test(lastPart)) ctaScore += 25;
-  if (/#\w+/.test(text)) ctaScore += 10; // Contains hashtags
+  const lastFourLines = lines.slice(-4).join(' ').toLowerCase();
+  if (/\?/.test(lastFourLines)) ctaScore += 25; // Concludes with open question
+  if (/\b(thoughts|agree|disagree|comment below|drop a comment|what do you think|repost|save this|curious to hear)\b/i.test(lastFourLines)) {
+    ctaScore += 25;
+  }
+  
+  // Hashtag optimization (3-5 is optimal according to LinkedIn algorithm)
+  if (hashtagCount >= 3 && hashtagCount <= 5) {
+    ctaScore += 10;
+  } else if (hashtagCount > 7) {
+    ctaScore -= 15; // Algorithm penalty for hashtag stuffing
+  }
   ctaScore = Math.min(100, Math.max(20, ctaScore));
 
-  // 4. Readability & Length Optimization
-  let readabilityScore = 70;
-  if (wordCount >= 100 && wordCount <= 350) readabilityScore += 20; // Sweet spot for LinkedIn
-  else if (wordCount < 50) readabilityScore -= 20;
-  else if (wordCount > 600) readabilityScore -= 15;
+  // 4. Flesch Reading Ease & Complexity Score
+  let totalSyllables = 0;
+  words.forEach(w => { totalSyllables += countSyllables(w); });
+  const sentenceCount = Math.max(1, (cleanText.match(/[.!?]+(?:\s|$)/g) || []).length);
+  const wordsPerSentence = wordCount / sentenceCount;
+  const syllablesPerWord = totalSyllables / Math.max(1, wordCount);
+
+  // Flesch Reading Ease Formula: 206.835 - (1.015 * ASL) - (84.6 * ASW)
+  const fleschScore = Math.round(206.835 - (1.015 * wordsPerSentence) - (84.6 * syllablesPerWord));
+
+  let readabilityScore = 60;
+  if (fleschScore >= 60) readabilityScore = 95; // 6th-8th grade plain English (best for LinkedIn)
+  else if (fleschScore >= 45) readabilityScore = 80;
+  else readabilityScore = 55; // Overly complex academic/corporate jargon
+
+  // Sweet spot word count check (120 - 320 words)
+  if (wordCount >= 120 && wordCount <= 350) readabilityScore = Math.min(100, readabilityScore + 10);
+  else if (wordCount < 40) readabilityScore -= 20;
+
   readabilityScore = Math.min(100, Math.max(30, readabilityScore));
 
-  // Overall Weighted Score
+  // Weighted Overall Virality Calculation
   const totalScore = Math.round(
     (hookScore * 0.35) + 
     (whitespaceScore * 0.25) + 
@@ -180,41 +202,42 @@ export function analyzePostVirality(text) {
     (readabilityScore * 0.20)
   );
 
-  // Grade & Practical Tips
   let grade = 'B';
-  if (totalScore >= 90) grade = 'A+ (Viral Ready 🔥)';
+  if (totalScore >= 90) grade = 'A+ (Viral Tier 🔥)';
   else if (totalScore >= 80) grade = 'A (High Engagement ✨)';
-  else if (totalScore >= 70) grade = 'B (Solid Post 👍)';
-  else if (totalScore >= 60) grade = 'C (Needs Polish ✍️)';
-  else grade = 'D (Optimize Spacing & Hook ⚠️)';
+  else if (totalScore >= 70) grade = 'B (Good Solid Post 👍)';
+  else if (totalScore >= 60) grade = 'C (Needs Spacing/Hook Polish ✍️)';
+  else grade = 'D (Low Engagement Risk ⚠️)';
 
+  // Actionable tips tailored to exact deficiencies
   const tips = [];
-  if (hookScore < 70) {
-    tips.push('Make the first line punchier: use a number, contrarian statement, or cliffhanger.');
-  }
-  if (whitespaceScore < 70) {
-    tips.push('Break long paragraphs into 1-2 sentence lines with blank lines for better mobile dwell time.');
-  }
-  if (ctaScore < 70) {
-    tips.push('Add an engaging closing question or discussion trigger in the last 2 lines.');
-  }
-  if (charCount > 2800) {
-    tips.push(`Approaching LinkedIn's 3,000 character limit (${charCount}/3000). Consider trimming.`);
-  }
-  if (!/#\w+/.test(text)) {
-    tips.push('Add 3-5 relevant hashtags at the bottom to expand feed discovery.');
-  }
-  if (tips.length === 0) {
-    tips.push('Excellent layout! Strong hook, great mobile whitespace, and high engagement potential.');
+  if (firstLine.length > 110) {
+    tips.push('Your opening line is over 110 characters. Trim it so mobile readers see the full hook before the fold.');
+  } else if (hookScore < 70) {
+    tips.push('Boost hook impact: start with a counter-intuitive statement, a metric ($ or %), or a cliffhanger colon.');
   }
 
-  // Calculate cut-off preview position (typical LinkedIn desktop fold happens around 210 chars or line 3)
-  let seeMoreCutoffIndex = 210;
-  let charSum = 0;
-  for (let i = 0; i < Math.min(3, lines.length); i++) {
-    charSum += lines[i].length + 1;
+  if (avgWordsPerLine > 20) {
+    tips.push('Paragraphs are dense. Break into 1-2 sentence lines with blank spaces to boost mobile dwell time.');
   }
-  seeMoreCutoffIndex = Math.min(charSum, 210);
+
+  if (!/\?/.test(lastFourLines)) {
+    tips.push('Add an engaging open question at the end to trigger comments and algorithm distribution.');
+  }
+
+  if (hashtagCount === 0) {
+    tips.push('Add 3-5 relevant hashtags at the bottom for feed discovery.');
+  } else if (hashtagCount > 6) {
+    tips.push(`You have ${hashtagCount} hashtags. LinkedIn algorithms penalize posts with >5 hashtags as spam.`);
+  }
+
+  if (charCount > 2700) {
+    tips.push(`Post is at ${charCount}/3000 characters. Trim slightly to leave room for comments.`);
+  }
+
+  if (tips.length === 0) {
+    tips.push('Optimal algorithm setup: strong hook, clean dwell-time whitespace, and high discussion potential!');
+  }
 
   return {
     score: totalScore,
@@ -226,8 +249,8 @@ export function analyzePostVirality(text) {
     whitespaceScore,
     ctaScore,
     readabilityScore,
-    seeMoreCutoffIndex,
-    firstLines: text.slice(0, seeMoreCutoffIndex),
+    fleschScore,
+    hashtagCount,
     tips
   };
 }
