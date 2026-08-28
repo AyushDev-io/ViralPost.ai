@@ -66,7 +66,7 @@
 
 ### 1. Clone the repository
 ```bash
-git clone https://github.com/ayush20300/ViralPost.ai.git
+git clone https://github.com/AyushDev-io/ViralPost.ai.git
 cd ViralPost.ai
 ```
 
