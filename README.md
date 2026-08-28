@@ -66,8 +66,8 @@
 
 ### 1. Clone the repository
 ```bash
-git clone https://github.com/AyushDev-io/linkedin-post-generator.git
-cd linkedin-post-generator
+git clone https://github.com/ayush20300/ViralPost.ai.git
+cd ViralPost.ai
 ```
 
 ### 2. Install dependencies
@@ -96,7 +96,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 ## 📂 Project Structure
 
 ```
-linkedin-post-generator/
+ViralPost.ai/
 ├── public/                     # Static assets
 ├── src/
 │   ├── app/
